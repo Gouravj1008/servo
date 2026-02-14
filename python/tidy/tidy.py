@@ -578,18 +578,45 @@ def check_shell(file_name: str, lines: list[bytes]) -> Iterator[tuple[int, str]]
             yield (idx + 1, "script should use `[[` instead of `[` for conditional testing")
 
         for dollar in re.finditer(r"\$", stripped):
+            dollar_idx = dollar.start()
+
+            in_single_quotes = False
+            in_double_quotes = False
+            escaped = False
+            for char in stripped[:dollar_idx]:
+                if escaped:
+                    escaped = False
+                    continue
+                if char == "\\":
+                    escaped = True
+                    continue
+                if char == "'" and not in_double_quotes:
+                    in_single_quotes = not in_single_quotes
+                    continue
+                if char == '"' and not in_single_quotes:
+                    in_double_quotes = not in_double_quotes
+
+            # Ignore escaped dollars and dollars in single-quoted strings.
+            if escaped or in_single_quotes:
+                continue
+
             next_idx = dollar.end()
-            if next_idx < len(stripped):
-                next_char = stripped[next_idx]
-                # Variable substitutions should use the full "${VAR}" form, except for special parameters.
-                # See https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html
-                if next_char not in ["{", "(", "*", "@", "#", "?", "-", "$", "!"]:
-                    # Additionally, $0 - $9 are fine, but $10 needs braces.
-                    if next_char.isdigit():
-                        if next_idx + 1 < len(stripped) and stripped[next_idx + 1].isdigit():
-                            yield idx + 1, 'variable substitutions should use the full "${VAR}" form'
-                    else:
-                        yield idx + 1, 'variable substitutions should use the full "${VAR}" form'
+            if next_idx >= len(stripped):
+                continue
+
+            next_char = stripped[next_idx]
+            # Variable substitutions should use the full "${VAR}" form, except for special parameters.
+            # See https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html
+            if next_char in ["{", "(", "*", "@", "#", "?", "-", "$", "!", "'", '"']:
+                continue
+
+            # Additionally, $0 - $9 are fine, but $10 needs braces.
+            if next_char.isdigit():
+                if next_idx + 1 < len(stripped) and stripped[next_idx + 1].isdigit():
+                    yield idx + 1, 'variable substitutions should use the full "${VAR}" form'
+                continue
+
+            yield idx + 1, 'variable substitutions should use the full "${VAR}" form'
 
 
 def check_rust(file_name: str, lines: list[bytes]) -> Iterator[tuple[int, str]]:
