@@ -109,6 +109,22 @@ class CheckTidiness(unittest.TestCase):
         self.assertEqual("script should use `[[` instead of `[` for conditional testing", next(errors)[2])
         self.assertNoMoreErrors(errors)
 
+    def test_shell_substitution_quoted_and_escaped(self):
+        errors = tidy.check_shell(
+            "sample.sh",
+            [
+                b"#!/usr/bin/env bash\n",
+                b"set -o errexit\n",
+                b"set -o nounset\n",
+                b"set -o pipefail\n",
+                b"echo '$foo'\n",
+                b"echo \"\\$foo\"\n",
+                b'echo "$foo"\n',
+            ],
+        )
+        self.assertEqual('variable substitutions should use the full "${VAR}" form', next(errors)[1])
+        self.assertNoMoreErrors(errors)
+
     def test_apache2_incomplete(self):
         errors = tidy.collect_errors_for_files(
             iterFile("apache2_license.rs"), [], [tidy.check_license], print_text=False

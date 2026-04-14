@@ -18,3 +18,5 @@ if [[ -n "$1" ]]; then
   echo "parameter 1 is $1"
 fi
 echo "item1 item2 item3" | awk '{$1=$1;print}'
+echo '$literal_should_not_trigger'
+echo "\$escaped_should_not_trigger"
